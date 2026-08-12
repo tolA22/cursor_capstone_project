@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BillSplita — Split evenly, save history</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #1a2420;
+      --bg-mid: #2a3a32;
+      --candle: rgba(212, 160, 90, 0.28);
+      --surface: #faf7f0;
+      --surface-lines: rgba(47, 64, 52, 0.06);
+      --ink: #243028;
+      --ink-muted: #6a756c;
+      --accent: #7a2e3a;
+      --accent-hover: #632632;
+      --olive: #3d5244;
+      --border: #d4cbb8;
+      --error: #9b1c1c;
+      --error-bg: #fceeee;
+      --result-bg: #f3efe4;
+      --font-display: "Fraunces", Georgia, serif;
+      --font: "Outfit", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 70% 50% at 15% 10%, var(--candle), transparent 55%),
+        radial-gradient(ellipse 60% 45% at 85% 90%, rgba(122, 46, 58, 0.22), transparent 50%),
+        linear-gradient(160deg, var(--bg-mid) 0%, var(--bg-deep) 55%, #141c18 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 1.5rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 900px) {
+      body {
+        align-items: center;
+      }
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 47px,
+          rgba(255, 255, 255, 0.015) 47px,
+          rgba(255, 255, 255, 0.015) 48px
+        );
+      pointer-events: none;
+    }
+
+    .layout {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .layout > .panel {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 440px;
+      width: 100%;
+      margin-inline: auto;
+    }
+
+    @media (min-width: 900px) {
+      .layout {
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 2rem;
+      }
+
+      .layout > .panel {
+        margin-inline: 0;
+        max-width: none;
+      }
+
+      .history-panel {
+        max-height: min(85vh, 720px);
+        overflow-y: auto;
+      }
+    }
+
+    .panel {
+      width: 100%;
+      position: relative;
+      background:
+        repeating-linear-gradient(
+          transparent,
+          transparent 27px,
+          var(--surface-lines) 27px,
+          var(--surface-lines) 28px
+        ),
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px 4px 10px 10px;
+      padding: 1.75rem 1.6rem 2rem;
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.35),
+        0 1px 0 rgba(255, 255, 255, 0.4) inset;
+      animation: checkSettle 0.55s ease-out;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background:
+        radial-gradient(circle at 12px 0, transparent 6px, var(--bg-deep) 6.5px) repeat-x;
+      background-size: 24px 10px;
+      transform: translateY(-9px);
+    }
+
+    @keyframes checkSettle {
+      from {
+        opacity: 0;
+        transform: translateY(14px) rotate(-0.6deg);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) rotate(0);
+      }
+    }
+
+    .brand {
+      text-align: center;
+      margin-bottom: 1.35rem;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      position: relative;
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 0.35rem 0.7rem;
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--olive);
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: opacity 0.2s, filter 0.2s, background 0.15s, color 0.15s;
+    }
+
+    .clear-btn:hover:not(:disabled) {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: #fff;
+    }
+
+    .clear-btn:disabled {
+      opacity: 0.45;
+      filter: blur(0.6px);
+      cursor: not-allowed;
+    }
+
+    .brand-mark {
+      margin: 0 0 0.35rem;
+      padding-inline: 0.25rem;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--olive);
+    }
+
+    h1 {
+      margin: 0;
+      padding-inline: 4.5rem;
+      font-family: var(--font-display);
+      font-size: 2.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1.05;
+    }
+
+    .subtitle {
+      margin: 0.55rem 0 0;
+      color: var(--ink-muted);
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+
+    .menu-rule {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin: 1.15rem 0 1.4rem;
+      color: var(--olive);
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .menu-rule::before,
+    .menu-rule::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+    }
+
+    .field {
+      margin-bottom: 1.1rem;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-bottom: 0.4rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--olive);
+    }
+
+    .tooltip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .tooltip-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.05rem;
+      height: 1.05rem;
+      padding: 0;
+      font-size: 0.7rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: 50%;
+      cursor: help;
+    }
+
+    .tooltip-text {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      z-index: 10;
+      width: max-content;
+      max-width: 220px;
+      padding: 0.55rem 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 400;
+      line-height: 1.35;
+      letter-spacing: 0;
+      text-transform: none;
+      color: #faf7f0;
+      text-align: left;
+      background: var(--ink);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(26, 46, 40, 0.25);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(-50%) translateY(4px);
+      transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+      pointer-events: none;
+    }
+
+    .tooltip-text::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -5px;
+      border: 5px solid transparent;
+      border-top-color: var(--ink);
+    }
+
+    .tooltip:hover .tooltip-text,
+    .tooltip:focus-within .tooltip-text {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 0.7rem 0.8rem;
+      font: inherit;
+      font-size: 1rem;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(122, 46, 58, 0.15);
+    }
+
+    input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .field-card-charges.hidden {
+      display: none;
+    }
+
+    .error-msg {
+      display: none;
+      margin-top: 0.35rem;
+      font-size: 0.8rem;
+      color: var(--error);
+    }
+
+    .field.invalid input,
+    .field.invalid select {
+      border-color: var(--error);
+      background: var(--error-bg);
+    }
+
+    .field.invalid .error-msg {
+      display: block;
+    }
+
+    button[type="submit"] {
+      width: 100%;
+      margin-top: 0.55rem;
+      padding: 0.85rem 1rem;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #faf7f0;
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.12s;
+    }
+
+    button[type="submit"]:hover {
+      background: var(--accent-hover);
+    }
+
+    button[type="submit"]:active {
+      transform: translateY(1px);
+    }
+
+    button[type="submit"]:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .result {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 1.1rem 1.15rem 1.2rem;
+      background: var(--result-bg);
+      border: 1.5px dashed var(--olive);
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .result.visible {
+      display: block;
+      animation: stampIn 0.35s ease-out;
+    }
+
+    @keyframes stampIn {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .result-label {
+      margin: 0 0 0.2rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--olive);
+    }
+
+    .result-amount {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+
+    .result-amount-naira {
+      margin: 0.35rem 0 0;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--olive);
+      letter-spacing: -0.02em;
+    }
+
+    .result-amount-naira.failed {
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+      font-weight: 500;
+      font-family: var(--font);
+    }
+
+    .result-note {
+      margin: 0.45rem 0 0;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .form-error {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      color: var(--error);
+      background: var(--error-bg);
+      border: 1px solid #e8b4b4;
+      border-radius: 6px;
+    }
+
+    .form-error.visible {
+      display: block;
+    }
+
+    .check-footer {
+      margin-top: 1.35rem;
+      text-align: center;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .history-panel {
+      animation-delay: 0.08s;
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .history-empty {
+      margin: 0;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    .history-item {
+      padding: 0.85rem 0.9rem;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      animation: stampIn 0.3s ease-out;
+    }
+
+    .history-meta {
+      margin: 0 0 0.35rem;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .history-amounts {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .history-amounts span {
+      color: var(--olive);
+      font-size: 0.95rem;
+      margin-left: 0.35rem;
+    }
+
+    .history-details {
+      margin: 0.4rem 0 0;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <main class="panel">
+      <header class="brand">
+        <p class="brand-mark">Friends · Dinner · Even split</p>
+        <div class="brand-title-row">
+          <h1>BillSplita</h1>
+          <button type="button" class="clear-btn" id="clear-btn" disabled aria-disabled="true" title="Clear fields and result">
+            Clear
+          </button>
+        </div>
+        <p class="subtitle">Split the bill evenly — tip, card fees, and Naira conversion included. Every split is saved automatically.</p>
+      </header>
+
+      <div class="menu-rule" aria-hidden="true">Order details</div>
+
+      <form id="bill-form" novalidate>
+        <div class="field" id="field-persons">
+          <label for="number-of-persons">
+            Number of persons
+            <span class="tooltip">
+              <button type="button" class="tooltip-btn" aria-label="Help: number of persons" aria-describedby="tip-persons">?</button>
+              <span class="tooltip-text" id="tip-persons" role="tooltip">How many people are splitting the bill. Must be a positive whole number (1 or more).</span>
+            </span>
+          </label>
+          <input
+            type="number"
+            id="number-of-persons"
+            name="numberOfPersons"
+            min="1"
+            step="1"
+            required
+            placeholder="e.g. 4"
+            title="How many people are splitting the bill. Must be a positive whole number (1 or more)."
+          />
+          <p class="error-msg" id="error-persons"></p>
+        </div>
+
+        <div class="field" id="field-bill">
+          <label for="total-bill">
+            Total bill (USD)
+            <span class="tooltip">
+              <button type="button" class="tooltip-btn" aria-label="Help: total bill" aria-describedby="tip-bill">?</button>
+              <span class="tooltip-text" id="tip-bill" role="tooltip">The bill amount before tip, in dollars. Must be zero or greater.</span>
+            </span>
+          </label>
+          <input
+            type="number"
+            id="total-bill"
+            name="totalBill"
+            min="0"
+            step="0.01"
+            required
+            placeholder="e.g. 100.00"
+            title="The bill amount before tip, in dollars. Must be zero or greater."
+          />
+          <p class="error-msg" id="error-bill"></p>
+        </div>
+
+        <div class="field" id="field-tip">
+          <label for="tip-percentage">
+            Tip percentage
+            <span class="tooltip">
+              <button type="button" class="tooltip-btn" aria-label="Help: tip percentage" aria-describedby="tip-tip">?</button>
+              <span class="tooltip-text" id="tip-tip" role="tooltip">Optional. Tip as a percent of the total bill (e.g. 20 for 20%). Leave blank for no tip. Must be zero or greater if provided.</span>
+            </span>
+          </label>
+          <input
+            type="number"
+            id="tip-percentage"
+            name="tipPercentage"
+            min="0"
+            step="0.01"
+            placeholder="e.g. 20 (optional)"
+            title="Optional. Tip as a percent of the total bill. Leave blank for no tip."
+          />
+          <p class="error-msg" id="error-tip"></p>
+        </div>
+
+        <div class="field" id="field-pay-card">
+          <label for="pay-with-card">
+            Pay with card
+            <span class="tooltip">
+              <button type="button" class="tooltip-btn" aria-label="Help: pay with card" aria-describedby="tip-pay-card">?</button>
+              <span class="tooltip-text" id="tip-pay-card" role="tooltip">Choose Yes if paying by card. This unlocks the card charges field so fees can be included.</span>
+            </span>
+          </label>
+          <select
+            id="pay-with-card"
+            name="payWithCard"
+            title="Choose Yes if paying by card. This unlocks the card charges field so fees can be included."
+          >
+            <option value="no" selected>No</option>
+            <option value="yes">Yes</option>
+          </select>
+        </div>
+
+        <div class="field field-card-charges hidden" id="field-card-charges">
+          <label for="card-charges">
+            Card charges (%)
+            <span class="tooltip">
+              <button type="button" class="tooltip-btn" aria-label="Help: card charges" aria-describedby="tip-card">?</button>
+              <span class="tooltip-text" id="tip-card" role="tooltip">Credit card fee as a percent of the tipped total (e.g. 2.9). Only used when Pay with card is Yes.</span>
+            </span>
+          </label>
+          <input
+            type="number"
+            id="card-charges"
+            name="cardCharges"
+            min="0"
+            step="0.01"
+            disabled
+            placeholder="e.g. 2.9"
+            title="Credit card fee as a percent of the tipped total (e.g. 2.9). Only used when Pay with card is Yes."
+          />
+          <p class="error-msg" id="error-card"></p>
+        </div>
+
+        <button type="submit">Split the bill</button>
+      </form>
+
+      <div class="form-error" id="form-error" role="alert"></div>
+
+      <div class="result" id="result" aria-live="polite">
+        <p class="result-label">Each person pays</p>
+        <p class="result-amount" id="result-amount">$0.00</p>
+        <p class="result-amount-naira" id="result-amount-naira">₦0.00</p>
+        <p class="result-note">Rounded up to the nearest cent · Saved to history</p>
+      </div>
+
+      <p class="check-footer">BillSplita — even splits, every time</p>
+    </main>
+
+    <section class="panel history-panel" aria-labelledby="history-heading">
+      <div class="menu-rule" id="history-heading">Split history</div>
+      <p class="history-empty" id="history-empty">No splits yet. Run your first split above.</p>
+      <ul class="history-list" id="history-list" hidden></ul>
+    </section>
+  </div>
+
+  <script>
+    // When opened as file://, relative /history becomes file:///history.
+    // Point at the local API in that case; keep same-origin paths when served by FastAPI.
+    const API_BASE =
+      window.location.protocol === "file:"
+        ? "http://127.0.0.1:8000"
+        : "";
+    const SPLIT_BILL_URL = API_BASE + "/split-bill";
+    const HISTORY_URL = API_BASE + "/history";
+
+    const form = document.getElementById("bill-form");
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const clearBtn = document.getElementById("clear-btn");
+    const payWithCardSelect = document.getElementById("pay-with-card");
+    const cardChargesField = document.getElementById("field-card-charges");
+    const cardChargesInput = document.getElementById("card-charges");
+    const resultEl = document.getElementById("result");
+    const resultAmountEl = document.getElementById("result-amount");
+    const resultAmountNairaEl = document.getElementById("result-amount-naira");
+    const formErrorEl = document.getElementById("form-error");
+    const historyListEl = document.getElementById("history-list");
+    const historyEmptyEl = document.getElementById("history-empty");
+
+    function setClearEnabled(enabled) {
+      clearBtn.disabled = !enabled;
+      clearBtn.setAttribute("aria-disabled", enabled ? "false" : "true");
+    }
+
+    function setPayWithCardUI(enabled) {
+      if (enabled) {
+        cardChargesField.classList.remove("hidden");
+        cardChargesInput.disabled = false;
+        cardChargesInput.required = true;
+      } else {
+        cardChargesField.classList.add("hidden");
+        cardChargesInput.disabled = true;
+        cardChargesInput.required = false;
+        cardChargesInput.value = "";
+        clearFieldError("field-card-charges");
+      }
+    }
+
+    payWithCardSelect.addEventListener("change", () => {
+      setPayWithCardUI(payWithCardSelect.value === "yes");
+      hideResult();
+    });
+
+    function clearFieldError(fieldId) {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      field.classList.remove("invalid");
+      const err = field.querySelector(".error-msg");
+      if (err) err.textContent = "";
+    }
+
+    function showFieldError(fieldId, message) {
+      const field = document.getElementById(fieldId);
+      field.classList.add("invalid");
+      const err = field.querySelector(".error-msg");
+      if (err) err.textContent = message;
+    }
+
+    function clearAllErrors() {
+      ["field-persons", "field-bill", "field-tip", "field-card-charges"].forEach(
+        clearFieldError
+      );
+      formErrorEl.classList.remove("visible");
+      formErrorEl.textContent = "";
+    }
+
+    function validatePersons() {
+      const personsRaw = document.getElementById("number-of-persons").value;
+      clearFieldError("field-persons");
+      if (personsRaw === "") {
+        showFieldError("field-persons", "Enter the number of persons.");
+        return false;
+      }
+      if (!/^-?\d+$/.test(personsRaw.trim())) {
+        showFieldError("field-persons", "Number of people must be an integer.");
+        return false;
+      }
+      const n = Number(personsRaw);
+      if (n === 0) {
+        showFieldError("field-persons", "Number of people cannot be zero.");
+        return false;
+      }
+      if (n < 0) {
+        showFieldError("field-persons", "Number of people cannot be negative.");
+        return false;
+      }
+      return true;
+    }
+
+    function validateBill() {
+      const billRaw = document.getElementById("total-bill").value;
+      clearFieldError("field-bill");
+      if (billRaw === "") {
+        showFieldError("field-bill", "Enter the total bill.");
+        return false;
+      }
+      const bill = Number(billRaw);
+      if (Number.isNaN(bill)) {
+        showFieldError("field-bill", "Total bill must be a number.");
+        return false;
+      }
+      if (bill < 0) {
+        showFieldError("field-bill", "Total bill cannot be negative.");
+        return false;
+      }
+      return true;
+    }
+
+    function validateTip() {
+      const tipRaw = document.getElementById("tip-percentage").value;
+      clearFieldError("field-tip");
+      if (tipRaw === "") {
+        return true;
+      }
+      const tip = Number(tipRaw);
+      if (Number.isNaN(tip)) {
+        showFieldError("field-tip", "Tip percentage must be a number.");
+        return false;
+      }
+      if (tip < 0) {
+        showFieldError("field-tip", "Tip percentage cannot be negative.");
+        return false;
+      }
+      return true;
+    }
+
+    function validateCardCharges() {
+      clearFieldError("field-card-charges");
+      if (payWithCardSelect.value !== "yes") {
+        return true;
+      }
+      const cardRaw = cardChargesInput.value;
+      if (cardRaw === "") {
+        showFieldError("field-card-charges", "Enter the card charges percentage.");
+        return false;
+      }
+      const fee = Number(cardRaw);
+      if (Number.isNaN(fee)) {
+        showFieldError("field-card-charges", "Fee percentage must be a number.");
+        return false;
+      }
+      if (fee < 0) {
+        showFieldError(
+          "field-card-charges",
+          "Fee percentage cannot be negative."
+        );
+        return false;
+      }
+      return true;
+    }
+
+    document
+      .getElementById("number-of-persons")
+      .addEventListener("blur", validatePersons);
+    document.getElementById("total-bill").addEventListener("blur", validateBill);
+    document
+      .getElementById("tip-percentage")
+      .addEventListener("blur", validateTip);
+    cardChargesInput.addEventListener("blur", validateCardCharges);
+
+    function hideResult() {
+      resultEl.classList.remove("visible");
+      setClearEnabled(false);
+    }
+
+    function clearForm() {
+      form.reset();
+      setPayWithCardUI(false);
+      clearAllErrors();
+      hideResult();
+      resultAmountEl.textContent = "$0.00";
+      resultAmountNairaEl.textContent = "₦0.00";
+      resultAmountNairaEl.classList.remove("failed");
+    }
+
+    clearBtn.addEventListener("click", () => {
+      if (clearBtn.disabled) return;
+      clearForm();
+    });
+
+    function formatNaira(amount) {
+      return (
+        "₦" +
+        Number(amount).toLocaleString("en-NG", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      );
+    }
+
+    function formatUsd(amount) {
+      return "$" + Number(amount).toFixed(2);
+    }
+
+    function formatWhen(iso) {
+      try {
+        return new Date(iso).toLocaleString(undefined, {
+          dateStyle: "medium",
+          timeStyle: "short",
+        });
+      } catch (_err) {
+        return iso;
+      }
+    }
+
+    function showResult(usdAmount, nairaAmount, conversionOk) {
+      resultAmountEl.textContent = formatUsd(usdAmount);
+      resultAmountNairaEl.classList.toggle("failed", !conversionOk);
+      if (conversionOk) {
+        resultAmountNairaEl.textContent = formatNaira(nairaAmount) + " NGN";
+      } else {
+        resultAmountNairaEl.textContent = "Naira conversion unavailable";
+      }
+      resultEl.classList.add("visible");
+      setClearEnabled(true);
+    }
+
+    function showFormError(message) {
+      formErrorEl.textContent = message;
+      formErrorEl.classList.add("visible");
+    }
+
+    async function parseApiError(response) {
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (_err) {
+        data = null;
+      }
+
+      if (response.status === 422 && data && Array.isArray(data.detail)) {
+        const messages = data.detail.map((item) => {
+          const loc = (item.loc || []).filter((part) => part !== "body").join(".");
+          return loc ? loc + ": " + item.msg : item.msg;
+        });
+        throw new Error(messages.join(" ") || "Validation failed.");
+      }
+
+      const detail =
+        data && (data.detail || data.message)
+          ? typeof data.detail === "string"
+            ? data.detail
+            : JSON.stringify(data.detail)
+          : "Request failed (" + response.status + ").";
+      throw new Error(detail);
+    }
+
+    async function splitBillViaApi(payload) {
+      const response = await fetch(SPLIT_BILL_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        await parseApiError(response);
+      }
+
+      return response.json();
+    }
+
+    function renderHistory(items) {
+      if (!items || items.length === 0) {
+        historyEmptyEl.hidden = false;
+        historyListEl.hidden = true;
+        historyListEl.innerHTML = "";
+        return;
+      }
+
+      historyEmptyEl.hidden = true;
+      historyListEl.hidden = false;
+      historyListEl.innerHTML = items
+        .map((item) => {
+          const cardBit = item.pay_with_card
+            ? "Card " + item.fee_percentage + "%"
+            : "Cash";
+          const nairaBit =
+            item.conversion_status === "success"
+              ? formatNaira(item.amount_per_person_ngn)
+              : "NGN n/a";
+          return (
+            '<li class="history-item">' +
+            '<p class="history-meta">' +
+            formatWhen(item.created_at) +
+            "</p>" +
+            '<p class="history-amounts">' +
+            formatUsd(item.amount_per_person_usd) +
+            " <span>" +
+            nairaBit +
+            "</span></p>" +
+            '<p class="history-details">' +
+            item.number_of_people +
+            " people · Bill " +
+            formatUsd(item.total_bill) +
+            " · Tip " +
+            item.tip_percentage +
+            "% · " +
+            cardBit +
+            "</p>" +
+            "</li>"
+          );
+        })
+        .join("");
+    }
+
+    async function loadHistory() {
+      try {
+        const response = await fetch(HISTORY_URL + "?limit=20");
+        if (!response.ok) {
+          await parseApiError(response);
+        }
+        const data = await response.json();
+        renderHistory(data.items || []);
+      } catch (_err) {
+        historyEmptyEl.hidden = false;
+        historyEmptyEl.textContent = "Could not load history.";
+        historyListEl.hidden = true;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      formErrorEl.classList.remove("visible");
+      formErrorEl.textContent = "";
+      hideResult();
+
+      const personsOk = validatePersons();
+      const billOk = validateBill();
+      const tipOk = validateTip();
+      const cardOk = validateCardCharges();
+      if (!personsOk || !billOk || !tipOk || !cardOk) return;
+
+      const personsRaw = document.getElementById("number-of-persons").value;
+      const billRaw = document.getElementById("total-bill").value;
+      const tipRaw = document.getElementById("tip-percentage").value;
+      const payWithCard = payWithCardSelect.value === "yes";
+      const cardRaw = cardChargesInput.value;
+
+      const payload = {
+        number_of_people: Number(personsRaw),
+        total_bill: Number(billRaw),
+        tip_percentage: tipRaw === "" ? 0 : Number(tipRaw),
+        pay_with_card: payWithCard,
+        fee_percentage: payWithCard ? Number(cardRaw) : 0,
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Splitting…";
+
+      try {
+        const data = await splitBillViaApi(payload);
+        const conversionOk = data.conversion_status === "success";
+        showResult(data.amount_per_person, data.amount_per_person_ngn, conversionOk);
+        await loadHistory();
+      } catch (err) {
+        showFormError(
+          err.message || "Could not reach BillSplita. Is the server running?"
+        );
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Split the bill";
+      }
+    });
+
+    setPayWithCardUI(false);
+    loadHistory();
+  </script>
+</body>
+</html>
