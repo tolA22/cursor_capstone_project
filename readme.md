@@ -49,3 +49,7 @@ python3 -m unittest discover -s tests -v
 | `GET` | `/history` | Newest-first split history (`?limit=20`) |
 
 History is stored in SQLite at `data/billsplita.db`.
+
+Changelog
+
+- Added .gitignore file
