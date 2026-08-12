@@ -31,6 +31,16 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/ for the UI, or http://127.0.0.1:8000/docs for the API.
 
+## Deploy (Render)
+
+Render must reach the process on `0.0.0.0` using the platform `PORT`.
+
+1. Set **Root Directory** to `capstone` (if the Git repo is the course root).
+2. **Build Command:** `pip install -r requirements.txt`
+3. **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+
+Or rely on the included `Procfile` (same start command). Add `FAST_FOREX_API_KEY` under Render Environment.
+
 ## Tests
 
 ```bash
